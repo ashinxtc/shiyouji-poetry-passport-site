@@ -1,7 +1,7 @@
 {
   "app": "shiyouji",
-  "version": 73,
-  "sourceCommit": "94aaf1b568a0f70ffc5cf0121afd06525034d91e",
+  "version": 74,
+  "sourceCommit": "cea824a5760d6f4cc5999223595a80b495465f8d",
   "frontend": "github-pages",
   "assets": [
     {
@@ -106,8 +106,8 @@
     },
     {
       "path": "app.js",
-      "bytes": 118497,
-      "sha256": "755b7acac2c525ffda8ecb729ba861b148d805bbf6aa0efb16a9224242d0b1a5"
+      "bytes": 118545,
+      "sha256": "9873ccecb538d41ef927da0196d40b1c9b98373e81bd8f904ecdcc1c15e6feef"
     },
     {
       "path": "art.js",
@@ -51892,7 +51892,7 @@
     {
       "path": "index.html",
       "bytes": 3886,
-      "sha256": "45c12b019df8379139f9a5297d2e2be5340affd919efb4c203aefc24e312794a"
+      "sha256": "6ca84eec0d7f1f46dc06ce5981c5c470ac97d84dac7d7647f8aa1d514e56988e"
     },
     {
       "path": "manifest.webmanifest",
@@ -51931,8 +51931,8 @@
     },
     {
       "path": "recitation-heading.js",
-      "bytes": 5294,
-      "sha256": "da1fb543a08aaaa81c3bc84adf60d45b8d092a00f70e0b7bdf5d132a5ac8cc85"
+      "bytes": 5325,
+      "sha256": "f89b109ba0f4ad96652fb48caa5b00da7f93ca9db2ce7fb4e248112c806978c0"
     },
     {
       "path": "recitation-options.js",
@@ -51941,8 +51941,8 @@
     },
     {
       "path": "recitation.js",
-      "bytes": 8180,
-      "sha256": "6a8bd50694bf4326c99b1268a146c1452096d4547a1ca2e9216f1dc5981b230f"
+      "bytes": 9904,
+      "sha256": "4c7ba5ba78b56d2ac407ba0d2aa4fb2dc1d4d0793b57d9131d48f8d20c5db4a3"
     },
     {
       "path": "speech-headings.json",
@@ -51966,8 +51966,8 @@
     },
     {
       "path": "sw.js",
-      "bytes": 4090,
-      "sha256": "e24eb9b3ab62bbcf7fd67bbabbeed670c7c5179a37a995ece3feb57ec5e35781"
+      "bytes": 4104,
+      "sha256": "0af6e4f3d8009ad7cfb82ef221b32107fff6b08b585d704fb46f5ce3b2202f3e"
     },
     {
       "path": "sync-core.js",
@@ -52046,8 +52046,8 @@
     },
     {
       "path": "voice-ui.js",
-      "bytes": 19796,
-      "sha256": "691ec1fbb2a90bd5f3abc18700001a2bacd8f65e178caea48ec679302574546e"
+      "bytes": 20766,
+      "sha256": "49466226331714694c0db24d74669861e7b1ffe1cdc2ecc335f153fe76b559a6"
     },
     {
       "path": "voice.js",

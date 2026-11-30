@@ -7,7 +7,28 @@ export function pronunciationKey(value){
   text=text.replace(/[\u0304\u0301\u030c\u0300]/g,mark=>{tone=toneMarks[mark];return '';}).normalize('NFC');
   return /^[a-züê]+$/.test(text)?text+tone:null;
 }
-export function compareRecitation(lines,transcript,{variants={},phonetics={},expectedPinyin=null,title='',author='',durationMs=0,finalized=false,recognitionError=null,confidence=null}={}){
+function closePronunciation(expected,actual){
+  const plain=key=>key.slice(0,-1),initial=syllable=>syllable.replace(/^[zcs]h/,pair=>pair[0]).replace(/^n/,'l');
+  const ending=syllable=>syllable.replace(/(an|en|in)g$/,'$1');
+  for(const leftKey of expected)for(const rightKey of actual){
+    const left=plain(leftKey),right=plain(rightKey);
+    if(left===right||initial(left)===initial(right)||ending(left)===ending(right))return true;
+  }
+  return false;
+}
+
+function acceptableDifferences(lineResults,operations,expectedChars,expectedKeys,keysFor){
+  const changes=operations.filter(op=>op.type==='change');
+  const budget=Math.max(1,Math.min(4,Math.floor(expectedChars/10)));
+  if(!changes.length||changes.length>budget||operations.some(op=>op.type==='extra'||op.type==='missing'))return 0;
+  if(lineResults.some(line=>!line.exact&&(line.total<4||line.matched!==line.total-1)))return 0;
+  if(changes.some((left,index)=>changes.slice(index+1).some(right=>left.expected===right.actual&&left.actual===right.expected)))return 0;
+  if(changes.every(op=>closePronunciation(expectedKeys[op.index],keysFor(op.actual))))return changes.length;
+  // One isolated recognizer substitution is acceptable when at least 95% of the full poem matches.
+  return expectedChars>=20&&changes.length===1&&/^\p{Script=Han}$/u.test(changes[0].actual)?1:0;
+}
+
+export function compareRecitation(lines,transcript,{variants={},phonetics={},expectedPinyin=null,title='',author='',durationMs=0,finalized=false,recognitionError=null,confidence=null,tolerateSmallDifferences=false}={}){
   const expected=normalizeSpeech(lines.join(''),variants),raw=normalizeSpeech(transcript,variants),expectedUnits=[...expected];
   const prefixes=[title+'唐'+author,title+author,title].filter(Boolean).map(s=>normalizeSpeech(s,variants)).sort((a,b)=>b.length-a.length);
   const headingDistance=(a,b)=>{let row=Array.from({length:b.length+1},(_,n)=>n);for(let i=0;i<a.length;i++){const next=[i+1];for(let j=0;j<b.length;j++)next.push(Math.min(next[j]+1,row[j+1]+1,row[j]+Number(a[i]!==b[j])));row=next;}return row[b.length];};
@@ -55,10 +76,14 @@ export function compareRecitation(lines,transcript,{variants={},phonetics={},exp
   const minimumMs=Math.max(1000,expectedUnits.length*90);
   const enoughAudio=durationMs>=minimumMs;
   const exact=expectedUnits.length>0&&actual===expected,contentMatched=expectedUnits.length>0&&distance===0&&actualUnits.length===expectedUnits.length;
-  const confidenceAccepted=!Number.isFinite(confidence)||confidence>=.6&&confidence<=1;
-  const status=contentMatched&&finalized&&!recognitionError&&enoughAudio&&confidenceAccepted&&!truncated?'matched':'review';
   const lineResults=[];let offset=0;
   for(const [index,line] of lines.entries()){const count=[...normalizeSpeech(line,variants)].length,parts=operations.filter(x=>x.index>=offset&&(x.index<offset+count||index===lines.length-1&&x.index===expectedUnits.length)),lineMatched=parts.filter(x=>['match','homophone'].includes(x.type)).length;lineResults.push({number:index+1,expected:line,matched:lineMatched,total:count,exact:lineMatched===count&&!parts.some(x=>!['match','homophone'].includes(x.type)),operations:parts});offset+=count;}
+  const acceptedDifferences=tolerateSmallDifferences&&!contentMatched
+    ?acceptableDifferences(lineResults,operations,expectedUnits.length,expectedKeys,keysFor):0;
+  const confidenceAccepted=!Number.isFinite(confidence)||confidence<=1&&(tolerateSmallDifferences?confidence>0:confidence>=.6);
+  const usableRecording=finalized&&!recognitionError&&enoughAudio&&confidenceAccepted&&!truncated;
+  const status=usableRecording&&(contentMatched||acceptedDifferences)?'matched':'review';
+  const toleratedChars=status==='matched'?acceptedDifferences:0;
   const corrections=[];
   for(const row of lineResults){
     row.corrected=row.exact?row.expected:row.operations.map(op=>op.type==='homophone'?op.expected:op.actual??'□').join('');
@@ -67,8 +92,8 @@ export function compareRecitation(lines,transcript,{variants={},phonetics={},exp
   const correctedLines=lineResults.map(row=>row.corrected),correctedTranscript=correctedLines.join('');
   const unresolvedPronunciationPositions=expectedKeys.map((keys,index)=>keys.size?null:index).filter(index=>index!==null);
   const phoneticResourceMissing=operations.some(op=>op.type==='change'&&(!expectedKeys[op.index]?.size||!keysFor(op.actual).size));
-  const assessable=finalized&&!recognitionError&&enoughAudio&&confidenceAccepted&&!truncated&&actualUnits.length>0&&!phoneticResourceMissing&&(contentMatched||distance>0);
+  const assessable=usableRecording&&actualUnits.length>0&&!phoneticResourceMissing&&(contentMatched||distance>0);
   const assessment=status==='matched'?'passed':assessable?'practice':'unclear';
   const issues={missing:0,change:0,extra:0};for(const op of operations)if(Object.hasOwn(issues,op.type))issues[op.type]++;
-  return {status,assessment,correctedLines,correctedTranscript,corrections,referenceSource,unresolvedPronunciationPositions,matchedLines:lineResults.filter(r=>r.exact).length,totalLines:lines.length,issueLineNumbers:lineResults.filter(r=>!r.exact).map(r=>r.number),issues,expectedChars:expectedUnits.length,recognizedChars:actualUnits.length,matchedChars:matched,matchedUnits:matched+homophones,homophones,matchBasis:homophones?'phonetic':'characters',ignoredPrefixChars,distance,exact,enoughAudio,minimumMs,durationMs,finalized,recognitionError,truncated,confidence:Number.isFinite(confidence)&&confidence>=0&&confidence<=1?confidence:null,operations,lineResults,transcript:String(transcript||''),missingFields:[...(Number.isFinite(confidence)?[]:['recognitionConfidence']),...(phoneticResourceMissing?['phoneticPronunciation']:[])]};
+  return {status,assessment,correctedLines,correctedTranscript,corrections,referenceSource,unresolvedPronunciationPositions,matchedLines:lineResults.filter(r=>r.exact).length,totalLines:lines.length,issueLineNumbers:lineResults.filter(r=>!r.exact).map(r=>r.number),issues,expectedChars:expectedUnits.length,recognizedChars:actualUnits.length,matchedChars:matched,matchedUnits:matched+homophones+toleratedChars,homophones,toleratedChars,matchBasis:toleratedChars?'tolerant':homophones?'phonetic':'characters',ignoredPrefixChars,distance,exact,enoughAudio,minimumMs,durationMs,finalized,recognitionError,truncated,confidence:Number.isFinite(confidence)&&confidence>=0&&confidence<=1?confidence:null,operations,lineResults,transcript:String(transcript||''),missingFields:[...(Number.isFinite(confidence)?[]:['recognitionConfidence']),...(phoneticResourceMissing?['phoneticPronunciation']:[])]};
 }

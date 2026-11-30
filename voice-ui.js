@@ -1,7 +1,7 @@
 import {apiUrl} from './api.js?v=72';
 import {VoiceSession,voiceCapabilities} from './voice.js?v=72';
-import {compareRecitation} from './recitation.js?v=72';
-import {comparePoemRecitation} from './recitation-heading.js?v=72';
+import {compareRecitation} from './recitation.js?v=74';
+import {comparePoemRecitation} from './recitation-heading.js?v=74';
 import {HEADING_FIELDS,headingRequirements,headingMetadata,headingLabels} from './recitation-options.js?v=72';
 
 export function headingOptionControls(poem,requirements,escape){
@@ -10,11 +10,26 @@ export function headingOptionControls(poem,requirements,escape){
 }
 export function voicePlan(poem,requirements){const meta=headingMetadata(poem),labels=headingLabels(Object.fromEntries(HEADING_FIELDS.map(({key})=>[key,!!requirements?.[key]&&!!meta[key].text])));return labels.length?'先背'+labels.join('、')+'，再背正文。':'完整背正文，也可以加选诗名、朝代和作者。';}
 
+export function compareRecordedPoem(poem,payload,{purpose,recognitionError=null,...options}){
+  const segments=Array.isArray(payload?.segments)?payload.segments:[];
+  const noSpeech=segment=>Number.isFinite(segment?.noSpeechProbability)&&segment.noSpeechProbability>.6;
+  const lowQuality=purpose==='recite'
+    ?segments.length>0&&segments.every(noSpeech)
+    :segments.some(segment=>noSpeech(segment)||Number.isFinite(segment?.avgLogProb)&&segment.avgLogProb< -1);
+  const verifiedEngine=payload?.engine==='@cf/openai/whisper-large-v3-turbo';
+  const qualityNote=purpose==='recite'?'录音里没有听清连续的声音，可以回听或重新录音。':'识别结果不够确定，请回听复核。';
+  const error=recognitionError||(!verifiedEngine?'识别来源未确认，请回听复核。':lowQuality?qualityNote:null);
+  return comparePoemRecitation(poem,payload?.text||'',{
+    ...options,finalized:!error,recognitionError:error,confidence:payload?.confidence??null,tolerateSmallDifferences:purpose==='recite'
+  });
+}
 
 export function speechCorrectionDetails(analysis,escape){
   const corrected=Array.isArray(analysis.correctedLines)?analysis.correctedLines:[];
   const labels=headingLabels(analysis.headingRequirements),headingNote=labels.length?`<p class="caption-5 auto-result-count">本次${labels.join('、')}与正文均已核对通过。</p>`:'';
-  return `${headingNote}${analysis.homophones?`<p class="caption-5 auto-result-count">已按读音自动校正 ${analysis.homophones} 处同音识别文字，本次按正确背诵记录。</p>`:''}<details class="auto-result-details"><summary class="caption-5">${analysis.homophones?'查看校正后的诗句与原始识别':'查看系统核对依据'}</summary><p class="caption-5">正文读音匹配 ${analysis.matchedUnits} / ${analysis.expectedChars} 字。按转写读音核对，不作声学发音评分。</p>${(analysis.headingChecks||[]).filter(c=>c.required).map(c=>`<p class="caption-5">${escape(c.label)}：${escape(c.expected)} · ${c.status==='matched'?'已核对':'待核对'}${c.homophones?'（已校正同音识别字）':''}</p>`).join('')}<p class="caption-5">校正后的诗句：</p>${corrected.map(line=>`<p class="caption-5">${escape(line)}</p>`).join('')}<p class="caption-5">原始识别（仅供对照）：${escape(analysis.transcript)}</p></details>`;
+  const tolerated=analysis.toleratedChars||0;
+  const toleranceNote=tolerated?`<p class="caption-5 auto-result-count">每句都背到了。有 ${tolerated} 处转写有差异，这次也通过了。</p>`:'';
+  return `${headingNote}${toleranceNote}${analysis.homophones?`<p class="caption-5 auto-result-count">已按读音自动校正 ${analysis.homophones} 处同音识别文字。</p>`:''}<details class="auto-result-details"><summary class="caption-5">${analysis.homophones?'查看校正后的诗句与原始识别':'查看系统核对依据'}</summary><p class="caption-5">按转写读音匹配 ${analysis.matchedUnits-tolerated} / ${analysis.expectedChars} 字${tolerated?`，另有 ${tolerated} 字按整首背诵情况通过`:''}。</p>${(analysis.headingChecks||[]).filter(c=>c.required).map(c=>`<p class="caption-5">${escape(c.label)}：${escape(c.expected)} · ${c.status==='matched'?'已核对':'待核对'}${c.homophones?'（已校正同音识别字）':''}</p>`).join('')}${analysis.homophones?`<p class="caption-5">还原同音字后的转写</p>${corrected.map(line=>`<p class="caption-5">${escape(line)}</p>`).join('')}`:''}<p class="caption-5">原始识别（仅供对照）：${escape(analysis.transcript)}</p></details>`;
 }
 
 export class VoiceUI {
@@ -37,7 +52,7 @@ export class VoiceUI {
   backup(){return `<details class="voice-backup"><summary class="caption-5">其他方式</summary><button class="text-button" data-voice="manual">家人听背确认（备用）</button></details>`;}
   header(title){const hidden=this.flow.phase!=='intro'&&headingLabels(this.flow.requirements).length>0;return `<div class="voice-header"><div><p class="caption-5">${hidden?'背诵挑战':this.escape(this.flow.poem.title)}</p><h2 class="heading-5">${title}</h2></div><button class="icon-button" data-voice="close" aria-label="关闭录音窗口">${this.icon('close',20)}</button></div>`;}
   frame(content){document.body.classList.toggle('voice-heading-active',!!this.flow&&['requesting','recording','processing'].includes(this.flow.phase)&&headingLabels(this.flow.requirements).length>0);this.dialog.innerHTML=`<section class="voice-panel">${content}</section>`;}
-  renderIntro(){const f=this.flow,{escape:e,icon}=this;this.frame(`${this.header(f.purpose==='read'?'读一遍，听听自己':'这一遍，大声背出来')}<div class="voice-intro"><div class="voice-emblem">${icon('microphone',40)}</div><p class="title-3 voice-plan">${f.purpose==='read'?'可以看着原文，完整读出一遍。':voicePlan(f.poem,f.requirements)}</p><p class="body-6">${f.recognize?'结束录音后按读音核对，同音识别误字会自动还原；通过就记入护照。':'本次只录音回听，不上传声音，不自动判定。'}</p>${f.purpose==='read'?'':headingOptionControls(f.poem,f.requirements,e)}${f.hints?`<p class="voice-notice caption-5">本次用过 ${f.hints} 次提示，通过后会记为“提醒后背出”。</p>`:''}<p class="caption-5 muted">录音仅临时保留，可回听或下载；关闭窗口后清除。</p>${f.connectionNotice?`<p class="voice-notice body-6">${e(f.connectionNotice)}</p>`:''}${!f.cap.secure||!f.cap.record?`<p class="voice-notice body-6">${!f.cap.secure?'请使用线上 HTTPS 入口，才能打开麦克风。':'这台浏览器不支持录音，可以请家人听背确认。'}</p>`:''}</div><div class="voice-actions"><button class="button primary full button-md" data-voice="start" ${!f.cap.secure||!f.cap.record||f.checking?'disabled':''}>${icon('microphone',20)}${f.checking?'正在确认识别方式':f.recognize?'开始录音自动判定':'开始录音回听'}</button><button class="button full button-sm" data-voice="close">先不背了</button>${this.backup()}</div>`);}
+  renderIntro(){const f=this.flow,{escape:e,icon}=this;this.frame(`${this.header(f.purpose==='read'?'读一遍，听听自己':'这一遍，大声背出来')}<div class="voice-intro"><div class="voice-emblem">${icon('microphone',40)}</div><p class="title-3 voice-plan">${f.purpose==='read'?'可以看着原文，完整读出一遍。':voicePlan(f.poem,f.requirements)}</p><p class="body-6">${f.recognize?(f.purpose==='read'?'结束录音后按读音核对，同音识别误字会自动还原。':'背完整，个别字没识别准也可以通过。同音识别误字会自动还原。'):'本次只录音回听，不上传声音，不自动判定。'}</p>${f.purpose==='read'?'':headingOptionControls(f.poem,f.requirements,e)}${f.hints?`<p class="voice-notice caption-5">本次用过 ${f.hints} 次提示，通过后会记为“提醒后背出”。</p>`:''}<p class="caption-5 muted">录音仅临时保留，可回听或下载；关闭窗口后清除。</p>${f.connectionNotice?`<p class="voice-notice body-6">${e(f.connectionNotice)}</p>`:''}${!f.cap.secure||!f.cap.record?`<p class="voice-notice body-6">${!f.cap.secure?'请使用线上 HTTPS 入口，才能打开麦克风。':'这台浏览器不支持录音，可以请家人听背确认。'}</p>`:''}</div><div class="voice-actions"><button class="button primary full button-md" data-voice="start" ${!f.cap.secure||!f.cap.record||f.checking?'disabled':''}>${icon('microphone',20)}${f.checking?'正在确认识别方式':f.recognize?'开始录音自动判定':'开始录音回听'}</button><button class="button full button-sm" data-voice="close">先不背了</button>${this.backup()}</div>`);}
   renderCapture(){const f=this.flow;this.frame(`${this.header(f.purpose==='read'?'正在录下你的朗读':'这一遍，只靠自己')}<div class="voice-capture"><div class="voice-meter" aria-label="麦克风音量" role="meter" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">${[0,1,2,3,4].map(()=>'<span></span>').join('')}</div><p class="voice-clock heading-4">00:00</p><p class="voice-state title-3">正在连接麦克风</p><p class="voice-help body-6">${f.purpose==='read'?'完整读一遍，结束后核对。':voicePlan(f.poem,f.requirements)+'不用看文字，慢慢背。'}</p><p class="caption-5 muted">${f.recognize?'录音结束后才发送至云端核对。':'只录音，不联网识别。'}</p></div><div class="voice-actions"><button class="button primary full button-md" data-voice="stop" disabled>正在连接麦克风</button><button class="button full button-sm" data-voice="close">取消本次录音</button></div>`);}
   updateCapture(update){if(!this.flow)return;const state=this.dialog.querySelector('.voice-state'),clock=this.dialog.querySelector('.voice-clock'),button=this.dialog.querySelector('[data-voice=stop]');if(!state||!clock)return;
     if(update.error&&this.flow.phase==='recording'){void this.stop();return;}
@@ -65,9 +80,7 @@ export class VoiceUI {
       finally{clearTimeout(timeout);}
     }
     if(this.flow!==f)return;
-    const lowQuality=payload?.segments?.some(s=>Number.isFinite(s.noSpeechProbability)&&s.noSpeechProbability>.6||Number.isFinite(s.avgLogProb)&&s.avgLogProb< -1);
-    const verifiedEngine=payload?.engine==='@cf/openai/whisper-large-v3-turbo';
-    f.analysis=comparePoemRecitation(f.poem,payload?.text||'',{requirements:f.requirements,headings:this.headings(),variants:this.variants(),phonetics:this.phonetics(),durationMs:result.durationMs,finalized:!error,recognitionError:error||(!verifiedEngine?'识别来源未确认，请回听复核。':lowQuality?'识别结果不够确定，请回听复核。':null),confidence:payload?.confidence??null});
+    f.analysis=compareRecordedPoem(f.poem,payload,{purpose:f.purpose,requirements:f.requirements,headings:this.headings(),variants:this.variants(),phonetics:this.phonetics(),durationMs:result.durationMs,recognitionError:error});
     f.engine=payload?.engine||null;
     if(f.analysis.status==='matched'&&!f.saved){
       f.saved=true;const context={...f};this.close();

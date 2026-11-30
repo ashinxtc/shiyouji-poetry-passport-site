@@ -1,4 +1,4 @@
-import {compareRecitation,normalizeSpeech} from './recitation.js?v=72';
+import {compareRecitation,normalizeSpeech} from './recitation.js?v=74';
 import {HEADING_FIELDS,headingRequirements,headingMetadata} from './recitation-options.js?v=72';
 
 // Locate the beginning of the body independently. Omissions or additions inside
@@ -10,7 +10,7 @@ export function comparePoemRecitation(poem,transcript,{requirements={},headings=
   const supplied=Array.isArray(poem.pinyin)?poem.pinyin.join(' ').replace(/[，。？！；]/g,'').trim().split(/\s+/):null;
   const reference=supplied?.length===units.length?supplied:phonetics.references?.[expected]?.syllables;
   const length=Math.min(10,units.length),anchor=units.slice(0,length).join('');
-  const referenceOptions={...options,title:'',author:'',expectedPinyin:reference?.length===units.length?[reference.slice(0,length).join(' ')]:null,durationMs:1000000,finalized:true,recognitionError:null,confidence:1};
+  const referenceOptions={...options,title:'',author:'',expectedPinyin:reference?.length===units.length?[reference.slice(0,length).join(' ')]:null,durationMs:1000000,finalized:true,recognitionError:null,confidence:1,tolerateSmallDifferences:false};
   let cut=0,best=Infinity;
   if(length)for(let start=0;start<=Math.min(80,Math.max(0,raw.length-length));start++){
     const sample=raw.slice(start,start+length).join(''),match=compareRecitation([anchor],sample,referenceOptions);
