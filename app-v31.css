@@ -19,3 +19,22 @@
 .quick-account-manage{flex-shrink:0;min-height:44px}
 @media(max-width:850px){.account-switcher{min-height:36px;gap:var(--spacing-50);padding:var(--spacing-50) var(--spacing-75)}.account-switch-name{max-width:5em}.has-account-switcher .app-header{gap:var(--spacing-75)}}
 @media(max-width:360px){.account-switch-name{max-width:4em}.account-switch-avatar{width:20px;height:20px;font-size:12px;line-height:16px}.account-switcher{padding:var(--spacing-50)}.has-account-switcher .header-actions{gap:var(--spacing-50)}.quick-account-dialog .dialog-inner{padding:var(--spacing-200)}}
+
+.settings-refresh{
+  display:flex;align-items:center;gap:12px;width:100%;min-height:58px;margin-bottom:10px;padding:9px 12px;
+  border:1px solid var(--line);border-radius:10px;background:var(--desk);color:var(--teal-dark);text-align:start;
+}
+.settings-refresh-icon{
+  display:grid;place-items:center;flex-shrink:0;width:34px;height:34px;
+  border-radius:8px;background:var(--teal-dark);color:var(--paper);
+}
+.settings-refresh-copy{display:grid;gap:2px;min-width:0}
+.settings-refresh strong{font-size:15px;font-weight:600;line-height:20px}
+.settings-refresh small{font-size:12px;line-height:17px;color:var(--ink)}
+.settings-refresh:active{border-color:var(--teal)}
+@media(hover:hover){.settings-refresh:hover:not(:disabled){border-color:var(--teal)}}
+.settings-refresh[aria-busy=true]{opacity:1;cursor:progress}
+@media(prefers-reduced-motion:no-preference){
+  .settings-refresh[aria-busy=true] svg{animation:settings-refresh-spin 900ms linear infinite}
+}
+@keyframes settings-refresh-spin{to{transform:rotate(360deg)}}

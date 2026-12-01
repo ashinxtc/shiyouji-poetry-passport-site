@@ -1,7 +1,7 @@
 {
   "app": "shiyouji",
-  "version": 74,
-  "sourceCommit": "cea824a5760d6f4cc5999223595a80b495465f8d",
+  "version": 75,
+  "sourceCommit": "7ba1b0f40d7739e1829eb51396eb78c2fca23982",
   "frontend": "github-pages",
   "assets": [
     {
@@ -66,8 +66,8 @@
     },
     {
       "path": "app-v31.css",
-      "bytes": 2728,
-      "sha256": "28984366de982633110c231aac06e528b85a2176f6b356d9e74d06621025858a"
+      "bytes": 3765,
+      "sha256": "670151da4e832e8b63b49d865980745b8d98c178ee767b163461e1d91646028f"
     },
     {
       "path": "app-v4.css",
@@ -106,8 +106,8 @@
     },
     {
       "path": "app.js",
-      "bytes": 118545,
-      "sha256": "9873ccecb538d41ef927da0196d40b1c9b98373e81bd8f904ecdcc1c15e6feef"
+      "bytes": 119698,
+      "sha256": "8699e01ef566fd0d6724683ab3015c234fceeed76a4794275d9ee5f9221948f8"
     },
     {
       "path": "art.js",
@@ -51892,7 +51892,7 @@
     {
       "path": "index.html",
       "bytes": 3886,
-      "sha256": "6ca84eec0d7f1f46dc06ce5981c5c470ac97d84dac7d7647f8aa1d514e56988e"
+      "sha256": "a578656ac94938cc6d7d4fb28f56b2fb39f7ff306df5f3bee0064ed7e21f0d64"
     },
     {
       "path": "manifest.webmanifest",
@@ -51967,7 +51967,7 @@
     {
       "path": "sw.js",
       "bytes": 4104,
-      "sha256": "0af6e4f3d8009ad7cfb82ef221b32107fff6b08b585d704fb46f5ce3b2202f3e"
+      "sha256": "7e6f111a301861e824158230e674b121a41fabb24c4e60fed3f2d336cc67438f"
     },
     {
       "path": "sync-core.js",
